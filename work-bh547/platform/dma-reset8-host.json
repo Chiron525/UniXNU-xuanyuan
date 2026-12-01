@@ -1,0 +1,46 @@
+{
+  "platform-amp6": {
+    "dma_probe": 0,
+    "esp_sha256": "978e3a04febec04a8f4d9e1223ae6c78877f0d4b141652e4ba45770405c04adb",
+    "kernel_sha256": "4e2f6472a1923334c642c561426ee48d4011a90a81bc784727f8ba08a93c84a3",
+    "adt_sha256": "ed58e263de25676e021cd13734f5eda08cd30f154f03e52acbe5dc1403394a2d"
+  },
+  "dma-ufs-reset8": {
+    "dma_probe": 1,
+    "esp_sha256": "bc19eda9acba2ae1cae9ce5791c63bcb985feae0b2c03458fb1721abbdcb11a4",
+    "kernel_sha256": "4e2f6472a1923334c642c561426ee48d4011a90a81bc784727f8ba08a93c84a3",
+    "adt_sha256": "ed58e263de25676e021cd13734f5eda08cd30f154f03e52acbe5dc1403394a2d"
+  },
+  "native_sha256": "fe38b29ee4e911b12794cb6ca17d03c21ed475aaa39fb89157b96a0af5312305",
+  "strict_failure_sha256": "85bd254fc7a1908211826f8e670f23fab6f1f53e6ca000b44d45c5f2d9c95cb3",
+  "strict_loadable": false,
+  "strict_missing_Image4": 4,
+  "strict_replay": {
+    "report": "/root/xuanyuan-ufs-reset8-prelink.AEdLMooE/prelink.replayed.failed.json",
+    "report_sha256": "1411af542f383cf5fed0edbc3bce94ad4904c403d577fbf83d3a9105553e4b1d",
+    "kernelcache_sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a",
+    "release_reference_sha256": "c3b9fd45df3ec318611ba4338acab567f31d14569c1547a77d2de9e5e5808018",
+    "closure_size": 39,
+    "candidate_written": false,
+    "native_monitor_exports_returns_null": true,
+    "native_monitor_dispatch_panics": true
+  },
+  "dma-wifi-reset8": {
+    "dma_probe": 2,
+    "esp_sha256": "0137a26dfc618d1d2fe46d612dbdb21d426ff122fd8d5eeb1b8cc17a3e29286c",
+    "kernel_sha256": "1657f8584aed2597e630ed6c3a5ad14322a384228b8f70a163cd4d14247e0d68",
+    "adt_sha256": "ed58e263de25676e021cd13734f5eda08cd30f154f03e52acbe5dc1403394a2d"
+  },
+  "dma-ufs-guard2": {
+    "dma_probe": 5,
+    "esp_sha256": "807a027b50afbfa0a74e01e5c7b5fd0eae9099b394b0bd4355673b0033661b84",
+    "kernel_sha256": "1657f8584aed2597e630ed6c3a5ad14322a384228b8f70a163cd4d14247e0d68",
+    "adt_sha256": "ed58e263de25676e021cd13734f5eda08cd30f154f03e52acbe5dc1403394a2d"
+  },
+  "dma-wifi-guard3": {
+    "dma_probe": 10,
+    "esp_sha256": "f884d21e46e93f66036f048ed5803dbde794e73901e14e214f2ad84df38e3d84",
+    "kernel_sha256": "1657f8584aed2597e630ed6c3a5ad14322a384228b8f70a163cd4d14247e0d68",
+    "adt_sha256": "ed58e263de25676e021cd13734f5eda08cd30f154f03e52acbe5dc1403394a2d"
+  }
+}

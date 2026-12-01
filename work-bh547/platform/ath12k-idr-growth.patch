@@ -1,0 +1,49 @@
+--- a/shim/src/lx_rt.c
++++ b/shim/src/lx_rt.c
+@@ -569,19 +569,33 @@
+ /* idr */
+ void idr_init(struct idr *i) { i->slot = 0; i->cap = 0; i->next = 0; }
+ void idr_destroy(struct idr *i) { lx_free(i->slot); idr_init(i); }
+-static int idr_grow(struct idr *i, unsigned int need) {
+-  if (need < i->cap) return 0;
+-  unsigned int nc = i->cap ? i->cap : 16; while (nc <= need) nc *= 2;
+-  void **n = lx_alloc(sizeof(void *) * nc, 1); if (!n) return -ENOMEM;
+-  if (i->slot) memcpy(n, i->slot, sizeof(void *) * i->cap);
+-  lx_free(i->slot); i->slot = n; i->cap = nc; return 0; }
+-int idr_alloc(struct idr *i, void *p, int start, int end, gfp_t f) {
+-  (void)f; unsigned int hi = end > 0 ? (unsigned int)end : 0x7fffffffu;
+-  for (unsigned int n = start; n < hi; n++) {
+-    if (n < i->cap && i->slot[n]) continue;
+-    if (idr_grow(i, n)) return -ENOMEM;
+-    i->slot[n] = p; return n; }
+-  return -ENOSPC; }
++static int idr_grow(struct idr *i, unsigned int need) {
++  const unsigned int old_cap = i->cap;
++  void **const old_slots = i->slot;
++  if (need < old_cap) return 0;
++
++  unsigned int capacity = old_cap ? old_cap : 16;
++  while (capacity <= need) capacity *= 2;
++  void **new_slots = lx_alloc(sizeof(*new_slots) * capacity, 1);
++  if (!new_slots) return -ENOMEM;
++  if (old_cap) memcpy(new_slots, old_slots, sizeof(*old_slots) * old_cap);
++  i->slot = new_slots;
++  i->cap = capacity;
++  if (old_cap) lx_free(old_slots);
++  return 0;
++}
++int idr_alloc(struct idr *i, void *p, int start, int end, gfp_t f) {
++  if ((i->slot != NULL) != (i->cap != 0)) {
++    lx_log(3, "idr: inconsistent slot table cap=%u present=%u", i->cap, (unsigned int)(i->slot != NULL));
++    return -EIO;
++  }
++  (void)f; unsigned int hi = end > 0 ? (unsigned int)end : 0x7fffffffu;
++  for (unsigned int n = start; n < hi; n++) {
++    if (n < i->cap && i->slot[n]) continue;
++    int ret = idr_grow(i, n);
++    if (ret) return ret;
++    i->slot[n] = p; return n; }
++  return -ENOSPC; }
+ int idr_alloc_cyclic(struct idr *i, void *p, int start, int end, gfp_t f) {
+   unsigned int from = i->next > (unsigned int)start ? i->next : (unsigned int)start;
+   int r = idr_alloc(i, p, from, end, f); if (r < 0) r = idr_alloc(i, p, start, end, f);

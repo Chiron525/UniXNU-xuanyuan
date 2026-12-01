@@ -1,0 +1,139 @@
+--- a/SmmuTakeover.h
++++ b/SmmuTakeover.h
+@@ -24,6 +24,11 @@
+   UfsSmmuPlan p;
+   uint32_t idr0 = read(0x20), idr2 = read(0x28);
+   unsigned count = idr0 & 255;
++  // This takeover uses legacy valid bits. Extended IDs are safe only while
++  // the firmware leaves the legacy stream format selected.
++  if (!(idr0 & (1U << 27)) || ((idr0 & (1U << 8)) && (read(0) & (1U << 3)))) {
++    p.error = "unsupported legacy SMMU stream format"; return p;
++  }
+   if (!(idr0 & (1U << 30)) || !(idr2 & (1U << 12))) {
+     p.error = "SMMU AArch64 stage 1 unsupported"; return p;
+   }
+@@ -42,32 +47,34 @@
+   if (count > 128) count = 128; // Firmware's reliably accessible groups only.
+   if (bankFromTop >= banks - 1) {p.error = "no free context bank"; return p;}
+   p.bank = banks - 1 - bankFromTop;
+-  unsigned matches = 0;
++  uint64_t foreignBanks[2] = {};
+   for (unsigned i = 0; i < count; ++i) {
+-    uint32_t smr = read(0x800 + 4 * i);
++    const uint32_t smr = read(0x800 + 4 * i);
+     if (!(smr & 0x80000000U)) {
+       if (!p.reuse) p.slot = i;
+       continue;
+     }
+-    uint32_t s2cr = read(0xc00 + 4 * i);
+-    uint32_t mask = (smr >> 16) & 0x7fff;
+-    bool match = ((smr ^ stream) & 0xffff & ~mask) == 0;
+-    bool ourBank = ((s2cr >> 16) & 3) == 0 && (s2cr & 255) == p.bank;
++    const uint32_t s2cr = read(0xc00 + 4 * i);
++    const uint32_t mask = (smr >> 16) & 0x7fff;
++    const bool match = ((smr ^ stream) & 0xffff & ~mask) == 0;
++    const unsigned mappedBank = s2cr & 255;
+     if (match) {
+-      ++matches;
+-      if (matches > 1 || mask) {
++      if (p.reuse || mask || mappedBank >= banks || s2cr != mappedBank) {
+         p.slot = i; p.smr = smr; p.s2cr = s2cr;
+         p.error = "conflicting UFS stream mapping"; return p;
+       }
+-      // Stream already mapped (by firmware or an earlier run): reuse it as-is.
+-      // Firmware may have placed it on any bank, not necessarily the top one.
++      // Firmware may have left this stream on any valid bank. Check that
++      // bank against the whole stream table, including earlier slots.
+       p.reuse = true;
+       p.slot = i;
+-      p.bank = s2cr & 255;
+-    } else if (ourBank) {
+-      p.slot = i; p.smr = smr; p.s2cr = s2cr;
+-      p.error = "reserved context bank already used"; return p;
++      p.bank = mappedBank;
++    } else if (((s2cr >> 16) & 3) == 0 && mappedBank < banks) {
++      foreignBanks[mappedBank / 64] |= 1ULL << (mappedBank % 64);
+     }
++  }
++  if (foreignBanks[p.bank / 64] & (1ULL << (p.bank % 64))) {
++    p.error = p.reuse ? "UFS firmware context bank shared" : "reserved context bank already used";
++    return p;
+   }
+   // A bank that is already ours (stream 0x60 -> this bank) is repaired to bypass by
+   // configureUfsSmmu: the firmware left stage-1 translation on (SCTLR.M=1, hardware
+@@ -112,25 +119,58 @@
+ static const char *configureUfsSmmu(const UfsSmmuPlan &p, uint16_t stream, Read read, Write write)
+ {
+   if (p.error) return p.error;
+-  unsigned cb = (p.pages + p.bank) * 4096;
+-  // Repair the bank to bypass even when it is already ours: the firmware left
+-  // stage-1 translation on (SCTLR.M=1) and CBAR pointing at a page table we must
+-  // not follow. Quiesce the UFS queue first so no in-flight translation is live.
++  const unsigned cb = (p.pages + p.bank) * 4096;
++  const unsigned smrOffset = 0x800 + 4 * p.slot;
++  const unsigned s2crOffset = 0xc00 + 4 * p.slot;
++  const unsigned cbarOffset = 0x1000 + 4 * p.bank;
++  const unsigned cba2rOffset = 0x1800 + 4 * p.bank;
++  const uint32_t oldSmr = read(smrOffset), oldS2cr = read(s2crOffset);
++  const uint32_t oldSctlr = read(cb), oldCbar = read(cbarOffset), oldCba2r = read(cba2rOffset);
++  const uint32_t exactSmr = 0x80000000U | stream;
++  if (p.reuse ? (oldSmr != exactSmr || oldS2cr != p.bank)
++              : ((oldSmr & 0x80000000U) || (oldSctlr & 1))) {
++    return "SMMU route changed before configuration";
++  }
++
++  auto fail = [&](const char *error) {
++    // Retire a newly published stream before restoring its unused slot or
++    // bank. A failed withdrawal quarantines the slot and context until reset.
++    if (!p.reuse && read(smrOffset) != oldSmr) {
++      write(smrOffset, oldSmr);
++      if (read(smrOffset) != oldSmr) return "SMMU stream withdrawal unverified";
++    }
++    if (!p.reuse && read(s2crOffset) != oldS2cr) write(s2crOffset, oldS2cr);
++    if (!p.reuse && read(s2crOffset) != oldS2cr) return "SMMU stream restore unverified";
++
++    // An inherited enabled context can hold firmware-owned translations.
++    // If its attributes changed, leave it quiesced until reset.
++    if ((oldSctlr & 1) && (read(cbarOffset) != oldCbar || read(cba2rOffset) != oldCba2r)) {
++      return "SMMU inherited context quiesced";
++    }
++    if (read(cbarOffset) != oldCbar) write(cbarOffset, oldCbar);
++    if (read(cba2rOffset) != oldCba2r) write(cba2rOffset, oldCba2r);
++    if (read(cbarOffset) != oldCbar || read(cba2rOffset) != oldCba2r) {
++      return "SMMU context restore unverified";
++    }
++    if (read(cb) != oldSctlr) write(cb, oldSctlr);
++    return read(cb) == oldSctlr ? error : "SMMU context restore unverified";
++  };
++
++  // The caller quiesced this stream before changing its context attributes.
+   write(cb, 0);
+-  if (read(cb) != 0) return "SMMU bypass disable readback";
+-  // Set VA64 before exposing a newly allocated stream. Repair an exclusive
+-  // existing 32-bit bypass too; do not silently reuse the faulty state.
+-  if (read(0x1800 + 4 * p.bank) != 1) write(0x1800 + 4 * p.bank, 1);
+-  write(0x1000 + 4 * p.bank, 0x10000);
+-  if (read(0x1800 + 4 * p.bank) != 1 || read(0x1000 + 4 * p.bank) != 0x10000 || read(cb) != 0)
+-    return "SMMU VA64 bypass readback";
++  if (read(cb) != 0) return fail("SMMU bypass disable readback");
++  if (read(cba2rOffset) != 1) write(cba2rOffset, 1);
++  write(cbarOffset, 0x10000);
++  if (read(cba2rOffset) != 1 || read(cbarOffset) != 0x10000 || read(cb) != 0) {
++    return fail("SMMU VA64 bypass readback");
++  }
+   if (!p.reuse) {
+-    write(0xc00 + 4 * p.slot, p.bank);
+-    if (read(0xc00 + 4 * p.slot) != p.bank) return "SMMU stream context readback";
+-    write(0x800 + 4 * p.slot, 0x80000000U | stream);
++    write(s2crOffset, p.bank);
++    if (read(s2crOffset) != p.bank) return fail("SMMU stream context readback");
++    write(smrOffset, exactSmr);
+   }
+-  if (read(0x800 + 4 * p.slot) != (0x80000000U | stream) ||
+-      read(0xc00 + 4 * p.slot) != p.bank)
+-    return "SMMU stream mapping readback";
++  if (read(smrOffset) != exactSmr || read(s2crOffset) != p.bank) {
++    return fail("SMMU stream mapping readback");
++  }
+   return nullptr;
+ }

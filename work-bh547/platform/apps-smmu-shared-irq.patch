@@ -1,0 +1,59 @@
+--- a/XuanyuanTouchFaultIrq.cpp
++++ b/XuanyuanTouchFaultIrq.cpp
+@@ -4,6 +4,7 @@
+ #include <IOKit/IOMemoryDescriptor.h>
+ #include <IOKit/IOLib.h>
+ extern "C" IOReturn armcpu_spi_attach(uint32_t,bool,void (*)(void *),void *,uint32_t *,uint64_t *);
++extern "C" IOReturn armcpu_spi_share(uint32_t,void (*)(void *),void *);
+ extern "C" IOReturn armcpu_spi_mask_owned(uint32_t);
+ extern "C" IOReturn armcpu_spi_pend_owned(uint32_t);
+ extern "C" IOReturn armcpu_spi_unmask_owned(uint32_t);
+@@ -53,11 +54,14 @@
+             kprintf("XGIRQ PRECHECK refused index=%u bank=%u\n",i,bank);return;
+         }
+         uint32_t readback=0;uint64_t router=0;
+-        IOReturn attach=armcpu_spi_attach(p->intid,false,faultInterrupt,p,&readback,&router);
++        // The storage and PCIe domains share this global summary. Keep
++        // the context interrupt exclusive and retain the delivery self-test.
++        IOReturn attach=i ? armcpu_spi_attach(p->intid,false,faultInterrupt,p,&readback,&router) :
++                            armcpu_spi_share(p->intid,faultInterrupt,p);
+         kprintf("XGIRQ ATTACH index=%u intid=%u rc=%x readback=%x router=%llx\n",i,p->intid,attach,readback,router);
+         // Mapping/context remain retained after any registration, including a
+         // failed readback. The callback may already have been published.
+-        if(attach || readback!=0xa003){if(!attach)armcpu_spi_mask_owned(p->intid);return;}
++        if(attach || (i && readback!=0xa003)){if(!attach)armcpu_spi_mask_owned(p->intid);return;}
+         uint32_t before=__atomic_load_n(&p->hits,__ATOMIC_ACQUIRE);
+         IOReturn pending=before?kIOReturnBusy:armcpu_spi_pend_owned(p->intid);
+         for(unsigned retry=0;!pending && retry<100 && !__atomic_load_n(&p->hits,__ATOMIC_ACQUIRE);retry++)IOSleep(1);
+@@ -72,6 +76,7 @@
+         IOReturn observed=armcpu_spi_state_owned(p->intid,&state);
+         kprintf("XGIRQ SELFTEST_CLEAN index=%u clear=%x observe=%x state=%x enabled-pending-active=bits012\n",i,clear,observed,state);
+         if(clear || observed || state)return;
++        if(!i && armcpu_spi_unmask_owned(p->intid))return;
+     }
+ }
+ 
+@@ -82,20 +87,20 @@
+         uint32_t hits=__atomic_load_n(&p->hits,__ATOMIC_ACQUIRE),global=load32(p,0x48),context=load32(p,p->offset+0x58),state=~0u;
+         armcpu_spi_state_owned(p->intid,&state);
+         kprintf("XGIRQ HEALTH index=%u hits=%u mask=%x global=%x context=%x gic-state=%x\n",i,hits,p->mask,global,context,state);
+-        if(hits!=1 || p->mask || global || (context&contextFaultMask) || (state&6))healthy=false;
++        if(hits!=1 || p->mask || global || (context&contextFaultMask) || (state&6) || (!i && !(state&1)))healthy=false;
+     }
+     return healthy;
+ }
+ extern "C" bool xuanyuan_touch_fault_irq_arm(void){
+     if(!xuanyuan_touch_fault_irq_healthy())return false;
+-    for(unsigned i=0;i<2;i++){
++    for(unsigned i=1;i<2;i++){
+         IOReturn result=armcpu_spi_unmask_owned(probes[i].intid);
+         kprintf("XGIRQ ARM index=%u rc=%x\n",i,result);if(result)return false;
+     }
+     return xuanyuan_touch_fault_irq_healthy();
+ }
+ extern "C" void xuanyuan_touch_fault_irq_mask(void){
+-    for(unsigned i=0;i<2;i++)if(probes[i].map)armcpu_spi_mask_owned(probes[i].intid);
++    for(unsigned i=1;i<2;i++)if(probes[i].map)armcpu_spi_mask_owned(probes[i].intid);
+ }
+ 
+ extern "C" void xuanyuan_touch_fault_irq_route_phase(unsigned phase)

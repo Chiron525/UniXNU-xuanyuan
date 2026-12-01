@@ -1,0 +1,100 @@
+--- a/bsd/dev/arm/systemcalls.c
++++ b/bsd/dev/arm/systemcalls.c
+@@ -20,6 +20,7 @@
+ #include <sys/kern_debug.h>
+ #include <sys/vm.h>
+ #include <sys/proc_internal.h>
++#include <sys/proc_private.h>
+ #include <sys/syscall.h>
+ #include <sys/systm.h>
+ #include <sys/user.h>
+@@ -28,6 +29,8 @@
+ #include <sys/sysent.h>
+ #include <sys/sysproto.h>
+ #include <sys/kauth.h>
++
++extern bool xuanyuan_task_cluster_ticks(task_t task, uint64_t *efficiency, uint64_t *performance);
+ 
+ /* bh-483: XUANYUAN syscall trace. SpringBoard staying silent while backboardd keeps presenting
+  * the boot logo is invisible in the kernel log, so record its failing (and file/exec) syscalls with
+@@ -611,6 +614,8 @@
+ 	size_t cap = XY_LOG_TEXT, off = 0;
+ 	uint32_t procs = 0, sysn, blkn, h, start, i;
+ 	int n;
++	static const char *const ui_names[] = { "SpringBoard", "Preferences" };
++	pid_t ui_pids[sizeof(ui_names) / sizeof(ui_names[0])] = { 0 };
+ 
+ 	memset(buf, 0, cap);
+ 	n = snprintf(buf + off, cap - off, "ROUND %u TICKS %llu\n", round_no,
+@@ -624,6 +629,12 @@
+ 	{
+ 		proc_t p;
+ 		ALLPROC_FOREACH(p) {
++			for (size_t ui = 0; ui < sizeof(ui_pids) / sizeof(ui_pids[0]); ui++) {
++				if (strcmp(p->p_comm, ui_names[ui]) == 0) {
++					ui_pids[ui] = p->p_pid;
++					break;
++				}
++			}
+ 			int ppid = 0;
+ 			if (p->p_pptr != NULL) {
+ 				ppid = p->p_pptr->p_pid;
+@@ -639,6 +650,32 @@
+ 		}
+ 	}
+ 	proc_list_unlock();
++
++	/* Snapshot lifetime CPU time for the two processes used in the UI replay. */
++	for (size_t ui = 0; ui < sizeof(ui_pids) / sizeof(ui_pids[0]) && off < cap; ui++) {
++		if (!ui_pids[ui]) {
++			continue;
++		}
++		proc_t p = proc_find(ui_pids[ui]);
++		if (p == PROC_NULL) {
++			continue;
++		}
++		uint64_t unique = proc_uniqueid(p);
++		task_t task = strcmp(p->p_comm, ui_names[ui]) == 0 ? proc_task(p) : TASK_NULL;
++		uint64_t e_time, p_time;
++		bool measured = task != TASK_NULL && xuanyuan_task_cluster_ticks(task, &e_time, &p_time);
++		proc_rele(p);
++		if (!measured) {
++			continue;
++		}
++		n = snprintf(buf + off, cap - off, "AMP_UI %s pid=%d unique=%llu e=%llu p=%llu\n",
++		    ui_names[ui], ui_pids[ui], (unsigned long long)unique,
++		    (unsigned long long)e_time, (unsigned long long)p_time);
++		if (n < 0 || (size_t)n >= cap - off) {
++			break;
++		}
++		off += (size_t)n;
++	}
+ 
+ 	h = __atomic_load_n(&xy_sys_head, __ATOMIC_RELAXED);
+ 	sysn = h;
+--- a/osfmk/kern/recount.c
++++ b/osfmk/kern/recount.c
+@@ -915,6 +915,23 @@
+ 	}
+ }
+ 
++bool xuanyuan_task_cluster_ticks(task_t task, uint64_t *efficiency, uint64_t *performance);
++
++bool
++xuanyuan_task_cluster_ticks(task_t task, uint64_t *efficiency, uint64_t *performance)
++{
++	struct recount_times_mach total = { 0 }, perf = { 0 };
++	recount_task_times_perf_only(task, &total, &perf);
++	const uint64_t total_time = total.rtm_user + total.rtm_system;
++	const uint64_t perf_time = perf.rtm_user + perf.rtm_system;
++	if (!total_time || perf_time > total_time) {
++		return false;
++	}
++	*efficiency = total_time - perf_time;
++	*performance = perf_time;
++	return true;
++}
++
+ void
+ recount_task_terminated_usage(task_t task, struct recount_usage *usage)
+ {
