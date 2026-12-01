@@ -1,0 +1,24 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -309,7 +309,19 @@
+ SECURITY_READ_ONLY_LATE(static vm_offset_t)   segKCDATAB;
+ SECURITY_READ_ONLY_LATE(static unsigned long) segSizeKCDATA;
+ 
+-SECURITY_READ_ONLY_LATE(static boolean_t) use_contiguous_hint = TRUE;
++/*
++ * The contiguous hint that arm_vm_page_granular_helper() installs has to agree
++ * with whatever the bootstrap mapping already put in the same PTE.  On xuanyuan
++ * arm_vm_prot_finalize()'s first granular call (__PRELINK_TEXT) otherwise trips
++ *
++ *     assert(!kva_active || (ppte[i] == ARM_PTE_EMPTY) ||
++ *            ((ppte[i] & ARM_PTE_HINT) == (ptmp & ARM_PTE_HINT)));
++ *
++ * in arm_vm_page_granular_helper() (brk, so the boot dies) and the whole
++ * machine_lockdown() sequence never returns.  Default the hint off; the
++ * use_contiguous_hint boot argument can still turn it back on.
++ */
++SECURITY_READ_ONLY_LATE(static boolean_t) use_contiguous_hint = FALSE;
+ 
+ SECURITY_READ_ONLY_LATE(int) PAGE_SHIFT_CONST;
+ 

@@ -1,0 +1,90 @@
+schema_version = 2
+
+[board]
+name = "xuanyuan"
+description = "Xiaomi 15 Ultra native arm64e kernel bring-up"
+soc = "SM8750"
+soc_source = "sm8750"
+os_profile = "ipados-27.0.1-24A446"
+
+[components]
+include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot"]
+
+[kernel]
+defconfig = "xuanyuan_ipados27_defconfig"
+config_fragments = ["arch:configs/common.config", "soc:configs/sm8750.config", "os:configs/ipados.config"]
+patch_series = ["arch:patches/xnu/series", "device:patches/xnu-12377/series", "os:patches/xnu/series"]
+archives = [
+  "build-corecrypto-14.py",
+  "build-corecrypto-14.py --namespace",
+  "component:ArmDTPlatform",
+  "component:ArmCpu",
+  "build-libpthread-kernel.py",
+  "build-fileset-release-reference.py --tree . --lto",
+]
+
+[kernel.prelink]
+extra_args = ["--fileset-reference", "build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf"]
+
+[device_tree]
+source = "device:dts/xuanyuan.dts"
+include_dirs = ["soc:dts"]
+
+[ipsw]
+product = "iPad17,2"
+device_class = "j818ap"
+board_id = 10
+
+# Runtime identity and artwork geometry from the 24A446 J818AP DeviceTree.
+[adt.root.string]
+model = "iPad17,2"
+compatible = "J818AP"
+target-type = "J818"
+target-sub-type = "J818AP"
+
+[adt.chosen.u32]
+board-id = 10
+
+[adt.product.string]
+model = "J818AP"
+unique-model = "J818AP"
+sub-product-type = "iPad17,2"
+product-name = "iPad Pro 11-inch (M5)"
+product-description = "iPad Pro 11-inch (M5)"
+compatible-device-fallback = "iPad16,4"
+artwork-device-idiom = "pad"
+artwork-display-gamut = "sRGB"
+
+[adt.product.u32]
+artwork-device-subtype = 2420
+artwork-scale-factor = 2
+thin-bezel = 1
+
+[adt.product.bytes]
+display-corner-radius = "1e00000001000000"
+
+[adt.buttons.string]
+compatible = "buttons"
+device_type = "buttons"
+
+[adt.buttons.strings]
+button-names = ["hold", "voldown", "volup"]
+
+[adt.buttons.u32]
+home-button-type = 2
+
+# These nodes describe the radios on xuanyuan. The board drivers own their
+# transports and publish interface state when the hardware comes up.
+[adt.wlan.string]
+device_type = "wlan"
+compatible = "qcom,wcn7880"
+status = "okay"
+
+[adt.bluetooth.string]
+device_type = "bluetooth"
+compatible = "xiaomi,xuanyuan-bluetooth"
+status = "okay"
+
+[adt.bluetooth.u32]
+transport-encoding = 1
+transport-speed = 3200000

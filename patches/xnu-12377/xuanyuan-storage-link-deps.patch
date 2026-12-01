@@ -1,0 +1,12 @@
+--- a/makedefs/MakeInc.kernel
++++ b/makedefs/MakeInc.kernel
+@@ -189,5 +189,8 @@
+ 
+ # Explicit external source archives participate in incremental relinking.
+-$(TARGET)/$(KERNEL_FILE_NAME).unstripped.noctf: $(XNU_EXTERNAL_KERNEL_ARCHIVES)
++xnu_archive_comma := ,
++xnu_force_load_prefix := -Wl$(xnu_archive_comma)-force_load$(xnu_archive_comma)
++xnu_force_load_archives = $(patsubst $(xnu_force_load_prefix)%,%,$(filter $(xnu_force_load_prefix)%.a,$(LD_KERNEL_ARCHIVES)))
++$(TARGET)/$(KERNEL_FILE_NAME).unstripped.noctf: $(XNU_EXTERNAL_KERNEL_ARCHIVES) $(xnu_force_load_archives)
+ 
+ $(TARGET)/$(KERNEL_FILE_NAME).unstripped.noctf: $(addprefix $(TARGET)/,$(foreach component,$(COMPONENT_LIST),$(component)/$(CURRENT_KERNEL_CONFIG)/$(component).filelist)) lastkerneldataconst.o lastkernelconstructor.o nonlto.o version.o $(LDFILES_KERNEL_ONLY) .LDFLAGS $(filter %/MakeInc.kernel,$(MAKEFILE_LIST))

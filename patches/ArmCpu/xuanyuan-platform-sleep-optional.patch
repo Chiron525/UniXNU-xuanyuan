@@ -1,0 +1,49 @@
+--- a/ArmCpu.cpp
++++ b/ArmCpu.cpp
+@@ -103,6 +103,8 @@
+ // as the core takes to leave idle. The rows of armcpu_stats_row measure that time (timer late, in idle).
+ static uint32_t gIdleLatencyNs = 0;
+ // Platform sleep (see the functions above ArmCpu::enableCPUTimeBase).
++// This xuanyuan profile has no XNU platform-suspend provider.
++static constexpr bool kBoardHasPlatformSleepHook = false;
+ static bool gSleepEnabled = false;                         // platform-sleep=1
+ static bool gSleepHvc = false;                             // the PSCI conduit, from /psci
+ static uint32_t gSleepWakeAfterS = 0;                      // platform-sleep-wake-after=<seconds>; 0 none
+@@ -109,7 +111,7 @@
+ static const struct armcpu_sleep_board *volatile gSleepBoard = nullptr;
+ static const uint32_t kVirtualTimerPpi = 27;
+ static bool psciConduit (bool *hvc);
+-static void armcpuPlatformSleep (boolean_t bootCpu);
++[[maybe_unused]] static void armcpuPlatformSleep (boolean_t bootCpu);
+ 
+ class ArmCpu : public IOCPU {
+   OSDeclareDefaultStructors (ArmCpu)
+@@ -590,16 +592,18 @@
+     __asm__ volatile ("mrs %0, mpidr_el1" : "=r" (bootMpidr));
+     armcpu_boot_mpidr = static_cast<uint32_t> (bootMpidr);
+     if ((!skipGic && !prepareGic ()) || !IOCPU::start (provider)) { return false; }
+-    // Platform sleep: the hook goes in only with the switch on and a PSCI conduit to turn cores off; otherwise ml_arm_sleep keeps its
+-    // own path and the system keeps its sleep-disabled default.
+-    unsigned sleep = 0;
+-    PE_parse_boot_argn ("platform-sleep", &sleep, sizeof (sleep));
+-    unsigned wakeAfter = 0;
+-    PE_parse_boot_argn ("platform-sleep-wake-after", &wakeAfter, sizeof (wakeAfter));
+-    gSleepWakeAfterS = wakeAfter;
+-    if (sleep == 1 && &arm64_platform_sleep_hook && !skipGic && psciConduit (&gSleepHvc)) {
+-      gSleepEnabled = true;
+-      arm64_platform_sleep_hook = &armcpuPlatformSleep;
++    if constexpr (kBoardHasPlatformSleepHook) {
++      // Platform sleep: the hook goes in only with the switch on and a PSCI conduit to turn cores off; otherwise ml_arm_sleep keeps its
++      // own path and the system keeps its sleep-disabled default.
++      unsigned sleep = 0;
++      PE_parse_boot_argn ("platform-sleep", &sleep, sizeof (sleep));
++      unsigned wakeAfter = 0;
++      PE_parse_boot_argn ("platform-sleep-wake-after", &wakeAfter, sizeof (wakeAfter));
++      gSleepWakeAfterS = wakeAfter;
++      if (sleep == 1 && &arm64_platform_sleep_hook && !skipGic && psciConduit (&gSleepHvc)) {
++        gSleepEnabled = true;
++        arm64_platform_sleep_hook = &armcpuPlatformSleep;
++      }
+     }
+   }
+   cpuName = OSSymbol::withCStringNoCopy ("ARM architectural boot CPU");

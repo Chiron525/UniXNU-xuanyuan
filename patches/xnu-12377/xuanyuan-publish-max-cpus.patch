@@ -1,0 +1,12 @@
+diff --git a/pexpert/arm/pe_init.c b/pexpert/arm/pe_init.c
+--- a/pexpert/arm/pe_init.c
++++ b/pexpert/arm/pe_init.c
+@@ -421,6 +421,8 @@
+ 	 * hardware protections.
+ 	 */
+ 	zalloc_iokit_lockdown();
++	/* The board uses the CPU topology from the ADT without AppleARMSMP. */
++	ml_set_max_cpus((unsigned int)ml_get_max_cpu_number() + 1);
+ 	StartIOKitMatching();
+ }
+ 

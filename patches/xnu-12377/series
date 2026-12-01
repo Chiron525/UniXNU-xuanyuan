@@ -1,0 +1,14 @@
+sheng-platform-power.patch
+ipados27-stack-alignment.patch
+xuanyuan-osmetaclass-vptr-store.patch
+xuanyuan-vfs-context-thread-retain.patch
+xuanyuan-pmgr-reset-time.patch
+xuanyuan-driverkit-platform-function.patch
+xuanyuan-platform-sleep.patch
+xuanyuan-contiguous-hint-off.patch
+xuanyuan-publish-max-cpus.patch
+xuanyuan-16bit-asids.patch
+xuanyuan-secondary-cache.patch
+xuanyuan-cpu-amp.patch
+xuanyuan-storage-link-deps.patch
+source-storage-runtime.patch

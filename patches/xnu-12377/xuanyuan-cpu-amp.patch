@@ -1,0 +1,64 @@
+--- a/pexpert/pexpert/arm64/BCM2837.h
++++ b/pexpert/pexpert/arm64/BCM2837.h
+@@ -23,6 +23,7 @@
+ #define __ARM_COHERENT_CACHE__    1
+ #define __ARM_DEBUG__             7
+ #define __ARM64_PMAP_SUBPAGE_L1__ 1
++#define __ARM_AMP__ 1
+ 
+ /* Native ARMv8.1+ targets select PAN explicitly; the original A53 target has none. */
+ #if defined(XNU_NATIVE_PAN) && XNU_NATIVE_PAN
+--- a/osfmk/kern/sched_clutch.c
++++ b/osfmk/kern/sched_clutch.c
+@@ -1401,7 +1401,19 @@
+ 
+ 	os_atomic_store(&clutch_bucket_group->scbg_timeshare_tick, 0, relaxed);
+ 	os_atomic_store(&clutch_bucket_group->scbg_pri_shift, INT8_MAX, relaxed);
+-	os_atomic_store(&clutch_bucket_group->scbg_preferred_pset, sched_boot_pset->pset_id, relaxed);
++	pset_id_t preferred_pset = sched_boot_pset->pset_id;
++#if CONFIG_SCHED_EDGE
++	/* Prefer the faster cluster for foreground work before any perfcontrol recommendation. */
++	if (bucket < TH_BUCKET_SHARE_UT) {
++		for (int id = 0; id < sched_num_psets; id++) {
++			if (pset_type_for_id(id) == PSET_AMP_P) {
++				preferred_pset = id;
++				break;
++			}
++		}
++	}
++#endif
++	os_atomic_store(&clutch_bucket_group->scbg_preferred_pset, preferred_pset, relaxed);
+ 	/*
+ 	 * All thread groups should be initialized to be interactive; this allows the newly launched
+ 	 * thread groups to fairly compete with already running thread groups.
+--- a/osfmk/kern/processor.c
++++ b/osfmk/kern/processor.c
+@@ -184,7 +184,13 @@
+ SECURITY_READ_ONLY_LATE(pset_id_t)        cluster_id_to_pset_id[MAX_CPU_CLUSTERS] = { 0 };
+ #endif /* CONFIG_SCHED_EDGE */
+ 
+-struct processor_set                      pset_array_actual[MAX_PSETS] = { 0 };
++struct processor_set                      pset_array_actual[MAX_PSETS]
++#if defined(ARM64_BOARD_CONFIG_BCM2837) && CONFIG_SCHED_EDGE
++    /* The native collection keeps this writable segment for the life of the
++     * kernel. Moving the Edge array avoids the fixed retained kext data. */
++    __attribute__((section("__KLDDATA,__psets")))
++#endif
++    = { 0 };
+ 
+ __private_extern__
+ processor_set_t
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -498,6 +498,11 @@
+ 		tail->node_list = next;
+ 		tail = next;
+ 	}
++#if CONFIG_SCHED_EDGE && defined(ARM64_BOARD_CONFIG_BCM2837)
++	kprintf("XGPU SMP edge clusters=%u e=%u p=%u psets=%d\n",
++	    topology_info->num_clusters, topology_info->cluster_type_num_cpus[CLUSTER_TYPE_E],
++	    topology_info->cluster_type_num_cpus[CLUSTER_TYPE_P], sched_num_psets);
++#endif
+ #endif /* __AMP__ */
+ 
+ #if !SCHED_TEST_HARNESS
