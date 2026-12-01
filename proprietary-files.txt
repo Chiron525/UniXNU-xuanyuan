@@ -1,0 +1,20 @@
+# Required proprietary inputs for Xiaomi 15 Ultra (xuanyuan, SM8750, iPadOS 27.0.1 24A446).
+# NEVER commit these binaries or archives to Git.
+# Format: relative path / identifier | source | sha256 (if pinned) | consumer
+
+# Apple iPadOS 27.0.1 (24A446) IPSW / extracted OS & SystemOS root windows + donor kernelcache
+apple/ipados-27.0.1-24A446/iPad17,2_Restore.ipsw | User-supplied Apple IPSW | - | XnuPrelink, compressed root packaging
+apple/ipados-27.0.1-24A446/txm.bin | Apple 24A446 IPSW (BuildManifest TXM) | b81fb0c2db25d77055639bfdf8d1dc4610f31cde914f77d873e757c7405c65ff | Strict prelink reference
+
+# Qualcomm Peach (QCN9274 / WCN7880 PCIe 17cb:110e) Wi-Fi firmware (extracted from stock Xiaomi 15 Ultra vendor_fw)
+firmware/peach/amss.bin | Xiaomi 15 Ultra 25019PNF3C OS3.0.8.0.WOACNXM | - | Ath12kWifi (MHI Mission Mode)
+firmware/peach/m3.bin | Xiaomi 15 Ultra 25019PNF3C OS3.0.8.0.WOACNXM | - | Ath12kWifi (MHI Mission Mode)
+firmware/peach/board-2.bin | Xiaomi 15 Ultra 25019PNF3C OS3.0.8.0.WOACNXM | - | Ath12kWifi (QMI BDF)
+firmware/peach/regdb.bin | Xiaomi 15 Ultra 25019PNF3C OS3.0.8.0.WOACNXM | - | Ath12kWifi (Regulatory domain)
+
+# Qualcomm Ganges Bluetooth UART firmware
+firmware/ganges/crbtfw*.tlv | Xiaomi 15 Ultra 25019PNF3C OS3.0.8.0.WOACNXM | - | Bluetooth UART runtime (BTFW.GANGES.2.0.0-00355-PATCHZ-2_DEF)
+firmware/ganges/crnv*.bin | Xiaomi 15 Ultra 25019PNF3C OS3.0.8.0.WOACNXM | - | Bluetooth NV configuration
+
+# Device rescue backup (MUST be captured & verified on host before any temporary boot)
+rescue/stock-boot_a.img | Device UART/ADB backup (d4b6c0e7) | d0293243c9b2b56b802208b6ff545e7effd5f874cff42f8ff33094e6de165a6c | Safe temporary boot rescue restoration

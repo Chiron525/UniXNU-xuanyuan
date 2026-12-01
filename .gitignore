@@ -1,45 +1,60 @@
-# Default-ignore everything at repo root (WSL disks, IPSW/tools, old work-bh* dirs, boot images)
-/*
+# Build outputs and caches (re-derivable; nothing important lives here)
+/build/
+/Build/
+/Conf/
+/out/
+/.cache/
+/refer/
+/.local*/
+/Mu_Basecore/
+/work-*/
+/bh-547-*/
+/peach-fw/
+/boot-full-image4-*
 
-# Root project management files and milestone docs
-!/.gitignore
-!/.gitattributes
-!/README.md
-!/PROJECT-STATUS.md
-!/docs/
+# Local configuration & secrets
+/local.toml
+local.toml
+.env
 
-# Active milestone workspace (work-bh547) - selective tracking only
-!/work-bh547/
-/work-bh547/*
-!/work-bh547/*.md
-!/work-bh547/*.py
-!/work-bh547/*.sh
-!/work-bh547/*.ps1
-!/work-bh547/*.inc
-!/work-bh547/src/
-!/work-bh547/platform/
-!/work-bh547/history/
-
-# Active scripts/includes inside work-bh547/history (exclude build subdirs & timestamped backups)
-/work-bh547/history/*
-!/work-bh547/history/*.py
-!/work-bh547/history/*.sh
-!/work-bh547/history/*.ps1
-!/work-bh547/history/*.inc
-!/work-bh547/history/*.md
-
-# Never commit build artifacts, caches, logs, images, firmware blobs, or temporary backups
-**/__pycache__/
-*.pyc
-*.pyo
+# Local development & editor artifacts
 *.log
-*.img
-*.bin
-*.elf
-*.a
-*.o
-*.dtb
-*.m2vpack
+*.terminal
+*.swp
+*.swo
 *.orig
+*.rej
 *.bak
-*.tmp
+*~
+*.2026*
+.DS_Store
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+*.dSYM/
+
+# Inputs, images, blobs, and binaries that never belong in Git
+*.ipsw
+*.dmg
+*.im4p
+*.img
+*.dbr
+*.macho
+*.o
+*.a
+*.dylib
+*.efi
+*.elf
+*.dtb
+*.dtbo
+*.bc
+*.spv
+*.metallib
+*.bin
+*.mbn
+*.fw
+*.m2vpack
+*.pem
+*.key
+!reports/**/*.png
