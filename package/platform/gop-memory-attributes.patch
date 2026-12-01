@@ -1,0 +1,45 @@
+--- a/osfmk/arm/pmap/pmap.c
++++ b/osfmk/arm/pmap/pmap.c
+@@ -1967,6 +1967,14 @@
+ }
+ #endif /* XNU_MONITOR */
+ 
++/* The xuanyuan firmware reserves this low DRAM aperture for GOP. Keep
++ * its aliases on one Device-GRE attribute even with a high DRAM handoff. */
++static inline __attribute__((always_inline)) bool
++xuanyuan_gop_range(pmap_paddr_t start, pmap_paddr_t end)
++{
++	return start >= 0xfc800000ULL && start < end && end <= 0xff300000ULL;
++}
++
+ vm_map_address_t
+ pmap_map_bd_with_options(
+ 	vm_map_address_t virt,
+@@ -1997,7 +2005,11 @@
+ 		}
+ 	}
+ 
+-	switch (options & PMAP_MAP_BD_MASK) {
++	uint32_t mode = options & PMAP_MAP_BD_MASK;
++	if (xuanyuan_gop_range(start, end) && (mode == 0 || mode == PMAP_MAP_BD_WCOMB)) {
++		mode = PMAP_MAP_BD_POSTED_COMBINED_REORDERED;
++	}
++	switch (mode) {
+ 	case PMAP_MAP_BD_WCOMB:
+ 		if (is_dram_addr(start)) {
+ 			mem_attr = ARM_PTE_ATTRINDX(CACHE_ATTRINDX_WRITECOMB);
+@@ -6029,7 +6041,13 @@
+ {
+ 	pt_entry_t pte;
+ 
+-	switch (wimg & (VM_WIMG_MASK)) {
++	const unsigned int cache_mode = wimg & VM_WIMG_MASK;
++	if ((cache_mode == VM_WIMG_IO || cache_mode == VM_WIMG_WCOMB) &&
++	    xuanyuan_gop_range(pa, pa + PAGE_SIZE)) {
++		return ARM_PTE_ATTRINDX(CACHE_ATTRINDX_POSTED_COMBINED_REORDERED) | ARM_PTE_NX | ARM_PTE_PNX;
++	}
++
++	switch (cache_mode) {
+ 	case VM_WIMG_IO:
+ 		// Map DRAM addresses with VM_WIMG_IO as Device-GRE instead of
+ 		// Device-nGnRnE. On H14+, accesses to them can be reordered by

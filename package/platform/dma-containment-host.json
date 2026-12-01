@@ -1,0 +1,67 @@
+{
+  "native_sha256": "a4b69b038e1805b0f761b566f0dde4589d45d6432aec986830a5a6c77aa08786",
+  "assembly_sha256": "fbb7efa5ed9485a385c4f4e2982b0119fef093332ff959b63520c178341e7ecf",
+  "esp_kernel_sha256": "8be65975d7cfd34ccbe26b27fc861dc50ffd480aaf3def858d885b9a06d0fed9",
+  "base": "boot-full-image4-bh-547-ipad11-amp-dma-base5",
+  "base_esp_sha256": "47695d99746b4e9a8a601afbb8cf94f8aed6fcb08def4e31d30e36a54b485a01",
+  "verified_quarantine_branches": {
+    "wifi_worker": {
+      "collection_call": "0xfffffff00b60cfc0",
+      "collection_target": "0xfffffff00b7ad2c4"
+    },
+    "wifi_wrapper": {
+      "collection_call": "0xfffffff00b7ad2c8",
+      "collection_target": "0xfffffff00b7b9c0c"
+    },
+    "ufs_queue_stage": {
+      "collection_call": "0xfffffff00b7ab3a4",
+      "collection_target": "0xfffffff00b7b9c0c"
+    },
+    "ufs_warm_reset": {
+      "collection_call": "0xfffffff00b7ab3f0",
+      "collection_target": "0xfffffff00b7b9c0c"
+    }
+  },
+  "candidates": {
+    "platform-amp7": {
+      "probe_mode": 0,
+      "esp_sha256": "6d91d09c849eb0902b7162afc0bfd440ac31ed57db953103626af61ec32ec149",
+      "boot_sha256": "41a97389f515ee6ed1685e9ec94cd0eaaad901b7097e76cac1ecb71d0d47cfdc",
+      "adt_sha256": "ed58e263de25676e021cd13734f5eda08cd30f154f03e52acbe5dc1403394a2d",
+      "hardware_dtb_sha256": "46c211151f510bb6fa8ff769e61b2d4170497dbc0cbb24fb88f20a76e0f2326d",
+      "device_tested": true
+    },
+    "dma-ufs-reset9": {
+      "probe_mode": 1,
+      "esp_sha256": "825e41ab5265cacdb2174a4dac5bf57aba53fb9d0c73812e127cb55cf0d0e7db",
+      "boot_sha256": "41a97389f515ee6ed1685e9ec94cd0eaaad901b7097e76cac1ecb71d0d47cfdc",
+      "adt_sha256": "ed58e263de25676e021cd13734f5eda08cd30f154f03e52acbe5dc1403394a2d",
+      "hardware_dtb_sha256": "46c211151f510bb6fa8ff769e61b2d4170497dbc0cbb24fb88f20a76e0f2326d",
+      "device_tested": true
+    },
+    "dma-wifi-reset9": {
+      "probe_mode": 2,
+      "esp_sha256": "1e5ef5ea1f5043a23c8f7a3df933ae1bf83b2f6bc7782944cd38181effa8e319",
+      "boot_sha256": "41a97389f515ee6ed1685e9ec94cd0eaaad901b7097e76cac1ecb71d0d47cfdc",
+      "adt_sha256": "ed58e263de25676e021cd13734f5eda08cd30f154f03e52acbe5dc1403394a2d",
+      "hardware_dtb_sha256": "46c211151f510bb6fa8ff769e61b2d4170497dbc0cbb24fb88f20a76e0f2326d",
+      "device_tested": true
+    },
+    "dma-ufs-guard3": {
+      "probe_mode": 5,
+      "esp_sha256": "5e27937164a3292648b70022a23e191105c2503bba999dbb7833b36e3d6ee803",
+      "boot_sha256": "41a97389f515ee6ed1685e9ec94cd0eaaad901b7097e76cac1ecb71d0d47cfdc",
+      "adt_sha256": "ed58e263de25676e021cd13734f5eda08cd30f154f03e52acbe5dc1403394a2d",
+      "hardware_dtb_sha256": "46c211151f510bb6fa8ff769e61b2d4170497dbc0cbb24fb88f20a76e0f2326d",
+      "device_tested": true
+    },
+    "dma-wifi-guard4": {
+      "probe_mode": 10,
+      "esp_sha256": "d071d41deb1917794aff62f968c3482613fb71b614ab61fa55148a69cc792010",
+      "boot_sha256": "41a97389f515ee6ed1685e9ec94cd0eaaad901b7097e76cac1ecb71d0d47cfdc",
+      "adt_sha256": "ed58e263de25676e021cd13734f5eda08cd30f154f03e52acbe5dc1403394a2d",
+      "hardware_dtb_sha256": "46c211151f510bb6fa8ff769e61b2d4170497dbc0cbb24fb88f20a76e0f2326d",
+      "device_tested": false
+    }
+  }
+}

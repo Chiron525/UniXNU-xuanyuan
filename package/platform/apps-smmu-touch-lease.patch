@@ -1,0 +1,92 @@
+--- a/XuanyuanTouchDmaPrepare.cpp
++++ b/XuanyuanTouchDmaPrepare.cpp
+@@ -12,6 +12,7 @@
+ #include <Sm8750Platform/SmmuLeasePlan.h>
+ extern "C" int sm8750_smmu_configuration_take(uint32_t);
+ extern "C" int sm8750_smmu_configuration_give(uint32_t);
++static constexpr uint32_t TouchSmmuOwner = 0x54434d20u;
+ extern "C" bool xuanyuan_touch_fault_irq_arm(void);
+ extern "C" bool xuanyuan_touch_fault_irq_healthy(void);
+ extern "C" void xuanyuan_touch_fault_irq_mask(void);
+@@ -80,7 +81,8 @@
+ }
+ 
+ static void routeObservation(ContextIo *ctx, ArmSmmu4KIo *io, const smmu_lease_plan &plan,
+-    const ArmSmmu4KContextConfig *context, void *eventMaps, unsigned mode, const void *creditPage)
++    const ArmSmmu4KContextConfig *context, void *eventMaps, unsigned mode, const void *creditPage,
++    bool &configurationOwned, bool &desktopLeaseReleased)
+ {
+     uint32_t smr = ~0u, s2cr = ~0u;
+     if (!routeSnapshot(ctx, plan, "before-stage") ||
+@@ -123,7 +125,28 @@
+         }
+     }
+     if (idle && eventMaps && mode != 23) {
++        // Mode 32 runs the desktop input worker for the entire diagnostic
++        // boot. Its register traffic is GPI/SPI, with read-only SMMU snapshots.
++        // Keep its exact routes, live bank, ASID and buffers owned throughout.
++        const bool desktop = mode == 32;
++        if (desktop) {
++            if (sm8750_smmu_configuration_give(TouchSmmuOwner))
++                panic("XGCTX configuration lease lost before desktop input");
++            configurationOwned = false;
++            desktopLeaseReleased = true;
++            kprintf("XGPU XDMA touch configuration lock released bank=%u asid=%u\n", plan.bank, plan.asid);
++        }
+         bool event = xuanyuan_touch_event_observe_attached(eventMaps, plan.slot, mode, creditPage, static_cast<unsigned>(ctx->qupSlot));
++        if (desktop) {
++            for (unsigned retry = 0; retry < 250 && !configurationOwned; ++retry) {
++                configurationOwned = !sm8750_smmu_configuration_take(TouchSmmuOwner);
++                if (!configurationOwned) IOSleep(1);
++            }
++            if (!configurationOwned) {
++                kprintf("XGPU XDMA touch route retained after configuration lock timeout\n");
++                return;
++            }
++        }
+         idle = routeSnapshot(ctx, plan, "after-event") && event;
+         kprintf("XGROUTE EV complete=%u quiet=%u\n", event, idle);
+     }
+@@ -138,8 +161,9 @@
+ // Return true when ownership and resources must survive until reboot.
+ static bool contextExperiment(const ArmSmmu4KConfig *config, const ArmSmmu4KResult *built,
+     const ArmSmmu4KAuditConfig *audit, unsigned mode, void *eventMaps, const void *creditPage){
+-    constexpr uint32_t owner=0x54434d20u;
+-    if(sm8750_smmu_configuration_take(owner)){kprintf("XGCTX LEASE busy no-write=1\n");return false;}
++    if(sm8750_smmu_configuration_take(TouchSmmuOwner)){kprintf("XGCTX LEASE busy no-write=1\n");return false;}
++    bool configurationOwned = true;
++    bool desktopLeaseReleased = false;
+     auto *descriptor=IOMemoryDescriptor::withPhysicalAddress(0x15000000,0x100000,kIODirectionInOut);
+     auto *map=descriptor?descriptor->map(kIOMapInhibitCache):nullptr;
+     bool retain=false;
+@@ -184,7 +208,7 @@
+             audited,observed.complete,static_cast<uint64_t>(observed.lower.descriptor_reads),static_cast<uint64_t>(observed.lower.leaf_pages),actlr,actlr==plan.actlr,global,healthy);
+         if(mode>=11){
+             if(!audited && observed.complete && healthy && actlr==plan.actlr && !global)
+-                routeObservation(&ctx, &io, plan, &context, eventMaps, mode, creditPage);
++                routeObservation(&ctx, &io, plan, &context, eventMaps, mode, creditPage, configurationOwned, desktopLeaseReleased);
+             xuanyuan_touch_fault_irq_route_report();
+             break;
+         }
+@@ -198,9 +222,19 @@
+         if(!audited && !observed.complete)retain=true;
+     }while(false);
+     xuanyuan_touch_fault_irq_mask();
+-    if(retain){kprintf("XGCTX RETAIN tables-map-bank-asid-lease=1 until-reboot=1\n");return true;}
++    if (retain) {
++        // For the desktop path keep the hardware allocation pinned even if
++        // the configuration lock was released. Other planners exclude live
++        // banks, observed ASIDs and valid stream entries when they acquire it.
++        if (desktopLeaseReleased && configurationOwned) {
++            if (sm8750_smmu_configuration_give(TouchSmmuOwner)) panic("XGCTX configuration lease lost");
++            configurationOwned = false;
++        }
++        kprintf("XGCTX RETAIN tables-map-bank-asid=1 configuration-held=%u until-reboot=1\n", configurationOwned);
++        return true;
++    }
+     if(map)map->release();if(descriptor)descriptor->release();
+-    if(sm8750_smmu_configuration_give(owner))panic("XGCTX configuration lease lost");
++    if(sm8750_smmu_configuration_give(TouchSmmuOwner))panic("XGCTX configuration lease lost");
+     kprintf("XGCTX RELEASE inactive=1 lease-released=1\n");return false;
+ }
+ 

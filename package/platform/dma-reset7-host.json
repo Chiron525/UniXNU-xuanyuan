@@ -1,0 +1,28 @@
+{
+  "native_board_kernel_sha256": "e43ad91a11924017bb811948eb7430b26e9315f722d7b13b081c0676b8f2833f",
+  "native_board_archive_sha256": "dbe59286eaf10690f39c8387549e9463879441b0dea48e725ef6a190122b8e9a",
+  "diagnostic_late_native_sha256": "c2555c6120a2d1cd355c6c62717854ff75f7c2453fb184745a9a841220951c9d",
+  "strict_prelink_failure_sha256": "3bd958c5354e277ef7fe4d3f37a513306510b506c06d943ff19f469307fcf7dd",
+  "strict_prelink_loadable": false,
+  "strict_unresolved_Image4_refs": 4,
+  "candidates": {
+    "platform-amp5": {
+      "dma_probe": 0,
+      "boot_sha256": "41a97389f515ee6ed1685e9ec94cd0eaaad901b7097e76cac1ecb71d0d47cfdc",
+      "esp_sha256": "a59df6a6c6ca6388fe9c895f9cbd88f4c8e86cba7eaea14573a0387448754182"
+    },
+    "dma-ufs-reset7": {
+      "dma_probe": 1,
+      "boot_sha256": "41a97389f515ee6ed1685e9ec94cd0eaaad901b7097e76cac1ecb71d0d47cfdc",
+      "esp_sha256": "4e891e23394df0137ee20094c189175028d9d31c5bd58805ed2872c32c181197"
+    },
+    "dma-wifi-reset7": {
+      "dma_probe": 2,
+      "boot_sha256": "41a97389f515ee6ed1685e9ec94cd0eaaad901b7097e76cac1ecb71d0d47cfdc",
+      "esp_sha256": "f937f9813ca2a30b0c25e797c335687618f60b7925309ed1d070d9978e5cb104"
+    }
+  },
+  "common_diagnostic_kernel_sha256": "a2e4d01a11b3ba7877dc65624fcbfd7fc4d6856a21e8bbc2e199710d5dcedaff",
+  "common_diagnostic_adt_sha256": "ed58e263de25676e021cd13734f5eda08cd30f154f03e52acbe5dc1403394a2d",
+  "hardware_dtb_sha256": "46c211151f510bb6fa8ff769e61b2d4170497dbc0cbb24fb88f20a76e0f2326d"
+}
